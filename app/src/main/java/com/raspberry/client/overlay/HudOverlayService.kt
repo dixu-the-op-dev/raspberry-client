@@ -1,5 +1,6 @@
 package com.raspberry.client.overlay
 
+import android.app.ActivityManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -7,15 +8,21 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.os.BatteryManager
 import android.os.Build
+import android.os.Environment
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.StatFs
 import android.os.SystemClock
 import android.util.TypedValue
 import android.view.Choreographer
@@ -32,7 +39,6 @@ import com.raspberry.client.R
 import com.raspberry.client.RaspberryApp
 import com.raspberry.client.data.HudPosition
 import com.raspberry.client.data.LauncherState
-import com.raspberry.client.data.ModuleConfig
 import com.raspberry.client.util.PackageUtils
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -43,18 +49,30 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlin.math.roundToInt
 
 class HudOverlayService : Service() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val clockFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
 
     private var windowManager: WindowManager? = null
+    private var activityManager: ActivityManager? = null
+    private var connectivityManager: ConnectivityManager? = null
     private val attachedViews = mutableListOf<View>()
 
     private var fpsTextView: TextView? = null
     private var timerTextView: TextView? = null
+    private var ramTextView: TextView? = null
+    private var batteryTextView: TextView? = null
+    private var clockTextView: TextView? = null
+    private var networkTextView: TextView? = null
+    private var storageTextView: TextView? = null
+
     private var sessionStartElapsed = 0L
     private var frameCount = 0
     private var lastFpsSampleNs = 0L
@@ -72,7 +90,6 @@ class HudOverlayService : Service() {
             if (elapsedNs >= 1_000_000_000L) {
                 val measured = ((frameCount * 1_000_000_000.0) / elapsedNs).roundToInt()
                 val displayRefresh = getDisplayRefreshRate().roundToInt().coerceAtLeast(30)
-                // Lightweight UI-thread estimate clamped to display refresh rate
                 currentFps = measured.coerceIn(1, displayRefresh)
                 fpsTextView?.text = "$currentFps FPS"
                 frameCount = 0
@@ -82,25 +99,45 @@ class HudOverlayService : Service() {
         }
     }
 
-    private val timerRunnable = object : Runnable {
+    private val secondTickRunnable = object : Runnable {
         override fun run() {
-            val view = timerTextView ?: return
-            val elapsedSec = ((SystemClock.elapsedRealtime() - sessionStartElapsed) / 1000L).coerceAtLeast(0L)
-            val mins = elapsedSec / 60L
-            val secs = elapsedSec % 60L
-            val hrs = mins / 60L
-            view.text = if (hrs > 0) {
-                String.format("%d:%02d:%02d", hrs, mins % 60L, secs)
-            } else {
-                String.format("%02d:%02d", mins, secs)
+            timerTextView?.let { view ->
+                val elapsedSec = ((SystemClock.elapsedRealtime() - sessionStartElapsed) / 1000L).coerceAtLeast(0L)
+                val mins = elapsedSec / 60L
+                val secs = elapsedSec % 60L
+                val hrs = mins / 60L
+                view.text = if (hrs > 0) {
+                    String.format(Locale.US, "%d:%02d:%02d", hrs, mins % 60L, secs)
+                } else {
+                    String.format(Locale.US, "%02d:%02d", mins, secs)
+                }
             }
-            mainHandler.postDelayed(this, 1000L)
+            clockTextView?.let { view ->
+                view.text = clockFormat.format(Date())
+            }
+            if (timerTextView != null || clockTextView != null) {
+                mainHandler.postDelayed(this, 1000L)
+            }
+        }
+    }
+
+    private val systemStatsRunnable = object : Runnable {
+        override fun run() {
+            ramTextView?.text = readFreeRamLabel()
+            batteryTextView?.text = readBatteryTempLabel()
+            networkTextView?.text = readNetworkLabel()
+            storageTextView?.text = readFreeStorageLabel()
+            if (ramTextView != null || batteryTextView != null || networkTextView != null || storageTextView != null) {
+                mainHandler.postDelayed(this, 3000L)
+            }
         }
     }
 
     override fun onCreate() {
         super.onCreate()
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        activityManager = getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+        connectivityManager = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
         sessionStartElapsed = SystemClock.elapsedRealtime()
         createNotificationChannel()
     }
@@ -205,14 +242,11 @@ class HudOverlayService : Service() {
 
         val wm = windowManager ?: return
         val globalOpacity = state.settings.overlayOpacity.coerceIn(0.2f, 1.0f)
+        val enabled = state.modules.filter { it.enabled }.associateBy { it.id }
 
-        val enabledModules = state.modules.filter { it.enabled }
-        val fpsMod = enabledModules.firstOrNull { it.id == "fps_counter" }
-        val timerMod = enabledModules.firstOrNull { it.id == "session_timer" }
-        val keystrokesMod = enabledModules.firstOrNull { it.id == "keystrokes" }
-        val crosshairMod = enabledModules.firstOrNull { it.id == "reach_display" }
+        val keepAwake = enabled.containsKey("keep_awake")
+        var keepAwakeApplied = false
 
-        // Group corner pills cleanly so multiple pills at the same corner never overlap
         val cornerGroups = mutableMapOf<HudPosition, LinearLayout>()
         fun cornerContainer(position: HudPosition): LinearLayout {
             return cornerGroups.getOrPut(position) {
@@ -226,71 +260,213 @@ class HudOverlayService : Service() {
             }
         }
 
-        if (fpsMod != null) {
+        enabled["fps_counter"]?.let { mod ->
             val pill = createTextPill(
                 initialText = "${getDisplayRefreshRate().roundToInt()} FPS",
-                scale = fpsMod.scale,
-                alpha = (fpsMod.opacity * globalOpacity).coerceIn(0.2f, 1.0f),
+                scale = mod.scale,
+                alpha = (mod.opacity * globalOpacity).coerceIn(0.2f, 1.0f),
                 accentDotColor = Color.parseColor("#E11D62")
             )
             fpsTextView = pill.findViewWithTag("label")
-            val container = cornerContainer(fpsMod.position)
-            container.addView(pill, pillMarginParams())
+            cornerContainer(mod.position).addView(pill, pillMarginParams())
             startFpsCallback()
         }
 
-        if (timerMod != null) {
+        enabled["session_timer"]?.let { mod ->
             val pill = createTextPill(
                 initialText = "00:00",
-                scale = timerMod.scale,
-                alpha = (timerMod.opacity * globalOpacity).coerceIn(0.2f, 1.0f),
+                scale = mod.scale,
+                alpha = (mod.opacity * globalOpacity).coerceIn(0.2f, 1.0f),
                 accentDotColor = Color.parseColor("#38BDF8")
             )
             timerTextView = pill.findViewWithTag("label")
-            val container = cornerContainer(timerMod.position)
-            container.addView(pill, pillMarginParams())
-            mainHandler.post(timerRunnable)
+            cornerContainer(mod.position).addView(pill, pillMarginParams())
         }
 
-        if (keystrokesMod != null) {
-            val widget = createKeystrokesView(
-                scale = keystrokesMod.scale,
-                alpha = (keystrokesMod.opacity * globalOpacity).coerceIn(0.2f, 1.0f)
+        enabled["ram_monitor"]?.let { mod ->
+            val pill = createTextPill(
+                initialText = readFreeRamLabel(),
+                scale = mod.scale,
+                alpha = (mod.opacity * globalOpacity).coerceIn(0.2f, 1.0f),
+                accentDotColor = Color.parseColor("#34D399")
             )
-            val container = cornerContainer(keystrokesMod.position)
-            container.addView(widget, pillMarginParams())
+            ramTextView = pill.findViewWithTag("label")
+            cornerContainer(mod.position).addView(pill, pillMarginParams())
+        }
+
+        enabled["battery_temp"]?.let { mod ->
+            val pill = createTextPill(
+                initialText = readBatteryTempLabel(),
+                scale = mod.scale,
+                alpha = (mod.opacity * globalOpacity).coerceIn(0.2f, 1.0f),
+                accentDotColor = Color.parseColor("#FBBF24")
+            )
+            batteryTextView = pill.findViewWithTag("label")
+            cornerContainer(mod.position).addView(pill, pillMarginParams())
+        }
+
+        enabled["clock_pill"]?.let { mod ->
+            val pill = createTextPill(
+                initialText = clockFormat.format(Date()),
+                scale = mod.scale,
+                alpha = (mod.opacity * globalOpacity).coerceIn(0.2f, 1.0f),
+                accentDotColor = Color.parseColor("#A78BFA")
+            )
+            clockTextView = pill.findViewWithTag("label")
+            cornerContainer(mod.position).addView(pill, pillMarginParams())
+        }
+
+        enabled["network_status"]?.let { mod ->
+            val pill = createTextPill(
+                initialText = readNetworkLabel(),
+                scale = mod.scale,
+                alpha = (mod.opacity * globalOpacity).coerceIn(0.2f, 1.0f),
+                accentDotColor = Color.parseColor("#2DD4BF")
+            )
+            networkTextView = pill.findViewWithTag("label")
+            cornerContainer(mod.position).addView(pill, pillMarginParams())
+        }
+
+        enabled["free_storage"]?.let { mod ->
+            val pill = createTextPill(
+                initialText = readFreeStorageLabel(),
+                scale = mod.scale,
+                alpha = (mod.opacity * globalOpacity).coerceIn(0.2f, 1.0f),
+                accentDotColor = Color.parseColor("#FB923C")
+            )
+            storageTextView = pill.findViewWithTag("label")
+            cornerContainer(mod.position).addView(pill, pillMarginParams())
+        }
+
+        enabled["keystrokes"]?.let { mod ->
+            val widget = createKeystrokesView(
+                scale = mod.scale,
+                alpha = (mod.opacity * globalOpacity).coerceIn(0.2f, 1.0f)
+            )
+            cornerContainer(mod.position).addView(widget, pillMarginParams())
+        }
+
+        if (timerTextView != null || clockTextView != null) {
+            mainHandler.post(secondTickRunnable)
+        }
+        if (ramTextView != null || batteryTextView != null || networkTextView != null || storageTextView != null) {
+            mainHandler.post(systemStatsRunnable)
         }
 
         for ((position, container) in cornerGroups) {
             val lp = createPassiveLayoutParams(
                 gravity = toGravity(position),
                 xMarginDp = 12,
-                yMarginDp = 12
+                yMarginDp = 12,
+                keepScreenOn = keepAwake && !keepAwakeApplied
             )
-            try {
-                wm.addView(container, lp)
-                attachedViews.add(container)
-            } catch (_: Exception) {
-                // Ignore if permission revoked mid-run
-            }
+            if (keepAwake) keepAwakeApplied = true
+            safeAddView(wm, container, lp)
         }
 
-        if (crosshairMod != null) {
+        enabled["reach_display"]?.let { mod ->
             val dot = createCrosshairDot(
-                scale = crosshairMod.scale,
-                alpha = (crosshairMod.opacity * globalOpacity).coerceIn(0.2f, 1.0f)
+                scale = mod.scale,
+                alpha = (mod.opacity * globalOpacity).coerceIn(0.2f, 1.0f)
             )
             val lp = createPassiveLayoutParams(
                 gravity = Gravity.CENTER,
                 xMarginDp = 0,
-                yMarginDp = 0
+                yMarginDp = 0,
+                keepScreenOn = keepAwake && !keepAwakeApplied
             )
-            try {
-                wm.addView(dot, lp)
-                attachedViews.add(dot)
-            } catch (_: Exception) {
-                // Ignore if permission revoked mid-run
+            if (keepAwake) keepAwakeApplied = true
+            safeAddView(wm, dot, lp)
+        }
+
+        enabled["crosshair_plus"]?.let { mod ->
+            val plus = createCrosshairPlus(
+                scale = mod.scale,
+                alpha = (mod.opacity * globalOpacity).coerceIn(0.2f, 1.0f)
+            )
+            val lp = createPassiveLayoutParams(
+                gravity = Gravity.CENTER,
+                xMarginDp = 0,
+                yMarginDp = 0,
+                keepScreenOn = keepAwake && !keepAwakeApplied
+            )
+            if (keepAwake) keepAwakeApplied = true
+            safeAddView(wm, plus, lp)
+        }
+
+        if (keepAwake && !keepAwakeApplied) {
+            val anchor = View(this)
+            val lp = createPassiveLayoutParams(
+                gravity = Gravity.TOP or Gravity.START,
+                xMarginDp = 0,
+                yMarginDp = 0,
+                keepScreenOn = true
+            ).apply {
+                width = 1
+                height = 1
             }
+            safeAddView(wm, anchor, lp)
+        }
+    }
+
+    private fun safeAddView(wm: WindowManager, view: View, lp: WindowManager.LayoutParams) {
+        try {
+            wm.addView(view, lp)
+            attachedViews.add(view)
+        } catch (_: Exception) {
+            // Permission may have been revoked mid-run
+        }
+    }
+
+    private fun readFreeRamLabel(): String {
+        val am = activityManager ?: return "RAM --"
+        return try {
+            val info = ActivityManager.MemoryInfo()
+            am.getMemoryInfo(info)
+            val freeMb = info.availMem / (1024L * 1024L)
+            "${freeMb} MB Free"
+        } catch (_: Exception) {
+            "RAM --"
+        }
+    }
+
+    private fun readBatteryTempLabel(): String {
+        return try {
+            val batteryIntent = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            val level = batteryIntent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+            val scale = batteryIntent?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
+            val pct = if (level >= 0 && scale > 0) ((level * 100f) / scale).roundToInt() else -1
+            val tempTenths = batteryIntent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) ?: 0
+            val tempC = (tempTenths / 10f).roundToInt()
+            if (pct >= 0 && tempTenths > 0) "$pct% • ${tempC}°C" else if (pct >= 0) "$pct%" else "BAT --"
+        } catch (_: Exception) {
+            "BAT --"
+        }
+    }
+
+    private fun readNetworkLabel(): String {
+        val cm = connectivityManager ?: return "Net --"
+        return try {
+            val network = cm.activeNetwork ?: return "Offline"
+            val caps = cm.getNetworkCapabilities(network) ?: return "Offline"
+            when {
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "Cell"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "Ethernet"
+                else -> "Online"
+            }
+        } catch (_: Exception) {
+            "Net --"
+        }
+    }
+
+    private fun readFreeStorageLabel(): String {
+        return try {
+            val stat = StatFs(Environment.getDataDirectory().path)
+            val freeGb = stat.availableBytes.toDouble() / (1024.0 * 1024.0 * 1024.0)
+            String.format(Locale.US, "%.1f GB Free", freeGb)
+        } catch (_: Exception) {
+            "Disk --"
         }
     }
 
@@ -366,8 +542,7 @@ class HudOverlayService : Service() {
             gravity = Gravity.CENTER_HORIZONTAL
             this.alpha = alpha
 
-            val wRow = keyCell("W")
-            addView(wRow, LinearLayout.LayoutParams(cellSize, cellSize).apply {
+            addView(keyCell("W"), LinearLayout.LayoutParams(cellSize, cellSize).apply {
                 bottomMargin = gap
             })
 
@@ -410,18 +585,51 @@ class HudOverlayService : Service() {
         }
     }
 
+    private fun createCrosshairPlus(scale: Float, alpha: Float): FrameLayout {
+        val clampedScale = scale.coerceIn(0.6f, 1.4f)
+        val armLength = dp((14 * clampedScale).roundToInt()).coerceAtLeast(dp(8))
+        val thickness = dp(2).coerceAtLeast(2)
+
+        return FrameLayout(this).apply {
+            this.alpha = alpha
+            val hBar = View(context).apply {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = thickness.toFloat()
+                    setColor(Color.parseColor("#F8FAFC"))
+                    setStroke(1, Color.parseColor("#99000000"))
+                }
+            }
+            val vBar = View(context).apply {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = thickness.toFloat()
+                    setColor(Color.parseColor("#F8FAFC"))
+                    setStroke(1, Color.parseColor("#99000000"))
+                }
+            }
+            addView(hBar, FrameLayout.LayoutParams(armLength, thickness, Gravity.CENTER))
+            addView(vBar, FrameLayout.LayoutParams(thickness, armLength, Gravity.CENTER))
+        }
+    }
+
     private fun createPassiveLayoutParams(
         gravity: Int,
         xMarginDp: Int,
-        yMarginDp: Int
+        yMarginDp: Int,
+        keepScreenOn: Boolean = false
     ): WindowManager.LayoutParams {
+        var flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+            WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+        if (keepScreenOn) {
+            flags = flags or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+        }
         return WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            flags,
             PixelFormat.TRANSLUCENT
         ).apply {
             this.gravity = gravity
@@ -456,9 +664,15 @@ class HudOverlayService : Service() {
     private fun stopCallbacks() {
         choreographerActive = false
         Choreographer.getInstance().removeFrameCallback(frameCallback)
-        mainHandler.removeCallbacks(timerRunnable)
+        mainHandler.removeCallbacks(secondTickRunnable)
+        mainHandler.removeCallbacks(systemStatsRunnable)
         fpsTextView = null
         timerTextView = null
+        ramTextView = null
+        batteryTextView = null
+        clockTextView = null
+        networkTextView = null
+        storageTextView = null
     }
 
     private fun clearOverlays() {

@@ -61,6 +61,7 @@ fun SettingsScreen(
     onSavePackageName: (String, (ValidationResult<String>) -> Unit) -> Unit,
     onOverlayOpacityChange: (Float) -> Unit,
     onSelectTheme: (ThemeMode) -> Unit,
+    onImportPack: () -> Unit,
     onExportBackup: () -> Unit,
     onImportBackup: () -> Unit,
     onResetDefaults: () -> Unit
@@ -313,8 +314,14 @@ fun SettingsScreen(
         Spacer(modifier = Modifier.height(20.dp))
 
         // Backup & Reset
-        SectionLabel("BACKUP & DATA")
+        SectionLabel("PACKS, BACKUP & DATA")
         GlassSurface(cornerRadius = 22.dp) {
+            ActionRow(
+                title = "Import Pack / World",
+                subtitle = "Open .mcpack, .mcaddon, or .mcworld in Minecraft",
+                onClick = onImportPack
+            )
+            GlassInsetDivider()
             ActionRow(
                 title = "Export Backup (JSON)",
                 subtitle = "Save settings & module config via SAF",
@@ -354,7 +361,7 @@ fun SettingsScreen(
                     fontWeight = FontWeight.Medium
                 )
                 Text(
-                    text = "v1.0.0 - Raspberry",
+                    text = "v1.1.0 - Raspberry",
                     color = colors.textSecondary,
                     fontSize = 13.sp,
                     style = TextStyle(fontFeatureSettings = "tnum")

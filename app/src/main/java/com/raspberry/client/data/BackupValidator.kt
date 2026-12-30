@@ -65,8 +65,7 @@ object BackupValidator {
             name = cleanName,
             description = cleanDesc,
             scale = if (module.scale.isFinite()) module.scale.coerceIn(0.6f, 1.4f) else default.scale,
-            opacity = if (module.opacity.isFinite()) module.opacity.coerceIn(0.2f, 1.0f) else default.opacity,
-            fovZoom = module.fovZoom.coerceIn(15, 50)
+            opacity = if (module.opacity.isFinite()) module.opacity.coerceIn(0.2f, 1.0f) else default.opacity
         )
     }
 

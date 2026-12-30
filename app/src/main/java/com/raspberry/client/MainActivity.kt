@@ -107,6 +107,27 @@ private fun RaspberryClientRoot(vm: LauncherViewModel = viewModel()) {
         }
     }
 
+    val packImportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            val viewIntent = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/octet-stream")
+                setPackage(state.settings.packageName)
+                addFlags(
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                        android.content.Intent.FLAG_ACTIVITY_NEW_TASK
+                )
+            }
+            try {
+                context.startActivity(viewIntent)
+                vm.showBanner("Opening pack in Minecraft...")
+            } catch (_: Exception) {
+                vm.showBanner("Minecraft could not open this file.", isError = true)
+            }
+        }
+    }
+
     LaunchedEffect(statusBanner) {
         if (statusBanner != null) {
             delay(3200L)
@@ -164,6 +185,9 @@ private fun RaspberryClientRoot(vm: LauncherViewModel = viewModel()) {
                             onSavePackageName = { raw, cb -> vm.updatePackageName(raw, cb) },
                             onOverlayOpacityChange = { vm.updateOverlayOpacity(it) },
                             onSelectTheme = { vm.updateThemeMode(it) },
+                            onImportPack = {
+                                packImportLauncher.launch(arrayOf("*/*"))
+                            },
                             onExportBackup = {
                                 exportLauncher.launch("raspberry-client-backup.json")
                             },

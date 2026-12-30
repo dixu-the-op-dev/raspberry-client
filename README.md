@@ -14,111 +14,67 @@
 
 ---
 
-**Raspberry Client** is an ultra-lightweight, zero-bloat native Android launcher and non-root floating HUD overlay for **Minecraft: Bedrock Edition (MCPE)** — engineered specifically for **low-RAM budget devices (3 GB RAM / tight storage)**.
+**Raspberry Client** is an ultra-lightweight, zero-bloat native Android companion launcher and non-root floating HUD overlay for **Minecraft: Bedrock Edition (MCPE)** — engineered specifically for **low-RAM budget devices (3 GB RAM / tight storage)**.
 
-Inspired by clean iOS 27 Liquid Glass craft alongside the crisp minimal ergonomics of Flarial & Blueberry clients, Raspberry Client pairs serene dark obsidian surfaces with `#E11D62` raspberry magenta accents, tabular numerals, and hairline specular rims — with **zero** third-party tracking SDKs, **zero** backend API keys, and **zero** placeholder buttons.
-
----
-
-## ✨ Features
-
-- **Liquid Glass Three-Screen UI**
-  - **Home** — Frosted top status pill with geometric raspberry emblem, auto-detected MCPE version via `PackageManager`, graphics preset badge, module count, last-launched timestamp, and a single primary **Launch Minecraft** button.
-  - **Modules** — Live search bar, grouped inset translucent switches (`#E11D62` active), and per-module bottom sheet editor for `position`, `scale`, and `opacity` (persisted immediately via DataStore).
-  - **Settings** — Graphics preset selector (`Ultra-Lite`, `Balanced`, `Sharp`), **RAM Saver Mode** toggle, live overlay permission indicator, validated package name editor, overlay opacity slider (`20%–100%`), theme control (`Dark`, `Light`, `System`), JSON backup export/import, and reset defaults confirmation sheet.
-- **Ultra-Lightweight Non-Root Floating HUD (`HudOverlayService`)**
-  - Built purely with native Android `WindowManager` views (`FrameLayout` / `LinearLayout` / `TextView`) — **no Compose runtime inside the overlay service**, keeping background RAM minimal.
-  - Touch-passthrough (`FLAG_NOT_FOCUSABLE | FLAG_NOT_TOUCHABLE`) so gameplay input goes straight to Minecraft with zero lag.
-  - Foreground service notification with a direct **Stop HUD** action button (`specialUse` type on Android 14+).
-- **Starter Modules Included**
-  1. **FPS Counter** (`enabled`) — Live device refresh / frame estimate pill.
-  2. **Session Timer** (`enabled`) — Elapsed playtime stopwatch (`MM:SS` / `H:MM:SS`).
-  3. **Keystrokes Config** — Compact `WASD` visual overlay indicator.
-  4. **Crosshair Dot** — Minimal center dot overlay (touch-passthrough).
-  5. **Low-RAM Boost** (`enabled`) — Trims launcher cache, disables decorative translucency/animations, and triggers `System.gc()` before launching MCPE.
-- **Strict JSON Backup Export & Import**
-  - Uses Android's **Storage Access Framework (SAF)** (`CreateDocument` / `OpenDocument`).
-  - Validates schema version, package name regex, file size cap (64 KB), and clamps every numeric value to safe bounds with clear inline error messages on invalid JSON.
+Inspired by clean iOS 27 Liquid Glass craft alongside minimal obsidian & `#E11D62` raspberry magenta accents, Raspberry Client runs cleanly without modifying game files, injecting into MCPE, or adding third-party SDK bloat.
 
 ---
 
-## 🎨 Design System
+## ✨ 12 Built-In Non-Root Modules
 
-| Token | Dark Mode (Default) | Light Mode | RAM Saver Mode |
+| # | Module | Default | What it does |
 | --- | --- | --- | --- |
-| Background | `#0B0D12` | `#F2F4F8` | Solid `#0B0D12` |
-| Inset Card Surface | `#181C26` @ 78% | `#FFFFFF` | Solid `#151821` |
-| Primary Accent | `#E11D62` | `#E11D62` | `#E11D62` |
-| Specular Rim Border | `rgba(255,255,255,0.12)` | `rgba(15,23,42,0.10)` | `1.dp` crisp hairline |
-| Primary Text | `#F8FAFC` | `#0F172A` | `#F8FAFC` |
-| Secondary Text | `#A6B0C0` | `#526071` | `#A6B0C0` |
-| Animations | Spring transitions | Spring transitions | Disabled (`snap()`) |
+| 1 | **FPS Counter** | ON | Live overlay refresh / frame estimate pill (`Choreographer`) |
+| 2 | **Session Timer** | ON | Live elapsed playtime stopwatch (`MM:SS` / `H:MM:SS`) |
+| 3 | **RAM Monitor** | ON | Live available device RAM in MB (`ActivityManager.MemoryInfo`) |
+| 4 | **Battery & Temp** | OFF | Live battery percentage & °C temperature |
+| 5 | **System Clock** | OFF | Minimal local time (`HH:mm`) pill |
+| 6 | **Network Status** | OFF | Live connection badge (`Wi-Fi` / `Cell` / `Offline`) |
+| 7 | **Free Storage** | OFF | Remaining internal storage in GB (`StatFs`) for worlds & packs |
+| 8 | **Crosshair Dot** | OFF | Minimal centered dot overlay (touch-passthrough) |
+| 9 | **Crosshair Plus** | OFF | Crisp centered `+` reticle overlay (touch-passthrough) |
+| 10 | **Keystrokes Visual** | OFF | Static compact `WASD` layout guide (no input capture) |
+| 11 | **Keep Screen On** | OFF | Prevents screen dimming while the HUD overlay is active |
+| 12 | **Low-RAM Boost** | ON | Trims launcher cache, disables animations, and triggers `System.gc()` before launch |
+
+Plus in **Settings**:
+- **Import Pack / World** — Opens `.mcpack`, `.mcaddon`, or `.mcworld` files directly in Minecraft via Android's Storage Access Framework (SAF).
+- **Strict JSON Backup Export / Import** — Validates schema version, package name regex, file size cap (64 KB), and numeric bounds.
+- **Graphics Preset** (`Ultra-Lite`, `Balanced`, `Sharp`), **RAM Saver Mode**, **Overlay Opacity**, **Theme** (`Dark`, `Light`, `System`), and **Reset Defaults**.
+
+> **Non-Root Transparency:** Because Raspberry Client never injects into or modifies `com.mojang.minecraftpe`, features that require modifying Minecraft's internal rendering engine or input stream (such as camera FOV zoom, RenderDragon motion blur, live key-press capture, or internal game GPU FPS) are intentionally **not** claimed.
 
 ---
 
 ## 📥 Installation
 
-1. Download the latest APK from the **[Releases](https://github.com/dixu-the-op-dev/raspberry-client/releases/latest)** tab.
+1. Download `raspberry-client-v1.1.0-release.apk` from the **[Releases](https://github.com/dixu-the-op-dev/raspberry-client/releases/latest)** tab.
 2. Install on your Android device (Android 8.0 / API 26+):
    ```bash
-   adb install -r raspberry-client-v1.0.0-release.apk
+   adb install -r raspberry-client-v1.1.0-release.apk
    ```
-   *(Or open the downloaded `.apk` directly on your phone and allow installs from your browser/file manager.)*
-3. Open **Raspberry Client** → **Settings** → **Overlay Permission** → enable **Display over other apps** to use the floating HUD.
-4. Tap **Launch Minecraft** (or **Test Floating HUD** to preview the overlay directly).
+3. Open **Raspberry Client** → **Settings** → **Overlay Permission** → enable **Display over other apps**.
+4. Configure modules in **Modules** (tap any row to edit corner position, scale, and opacity), then tap **Launch Minecraft**!
 
 ---
 
 ## 🔐 Permissions
 
-| Permission | Why it's needed |
+| Permission | Purpose |
 | --- | --- |
-| `SYSTEM_ALERT_WINDOW` | Draws the non-root passive floating HUD pills over Minecraft. |
-| `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_SPECIAL_USE` | Keeps the lightweight HUD service alive while Minecraft is open, with a persistent notification and **Stop HUD** button. |
-| `POST_NOTIFICATIONS` | Shows the controllable foreground notification on Android 13+. |
-| `<queries> com.mojang.minecraftpe` | Scoped Android 11+ package visibility to auto-detect MCPE without requesting broad `QUERY_ALL_PACKAGES`. |
+| `SYSTEM_ALERT_WINDOW` | Draws passive, touch-passthrough HUD pills over Minecraft. |
+| `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_SPECIAL_USE` | Keeps the overlay alive with a persistent **Stop HUD** notification. |
+| `POST_NOTIFICATIONS` | Shows the foreground service notification on Android 13+. |
+| `ACCESS_NETWORK_STATE` | Powers the **Network Status** pill (`Wi-Fi` / `Cell` / `Offline`). |
+| `<queries> com.mojang.minecraftpe` | Scoped Android 11+ visibility to detect MCPE without `QUERY_ALL_PACKAGES`. |
 
 ---
 
-## 🏗️ Architecture
-
-```
-app/src/main/java/com/raspberry/client/
-├── MainActivity.kt                  # Compose Navigation, SAF contracts & toast banner
-├── RaspberryApp.kt                  # Application singleton holding LauncherRepository
-├── data/
-│   ├── Models.kt                    # @Serializable state models & starter modules
-│   ├── BackupValidator.kt           # Strict JSON backup serializer, sanitizer & validator
-│   └── LauncherRepository.kt        # DataStore<Preferences> persistence
-├── overlay/
-│   └── HudOverlayService.kt         # Lightweight native WindowManager foreground service
-├── ui/
-│   ├── LauncherViewModel.kt         # StateFlow hub bridging UI, DataStore & service
-│   ├── theme/Theme.kt               # Liquid Glass Dark/Light palette & RAM Saver tokens
-│   ├── components/
-│   │   └── LiquidGlassComponents.kt # Glass cards, Raspberry vector emblem, iOS switch, pill tab bar
-│   └── screens/
-│       ├── HomeScreen.kt            # Launcher card, status pill & Launch action
-│       ├── ModulesScreen.kt         # Searchable modules list & bottom sheet editor
-│       └── SettingsScreen.kt        # Grouped inset preferences, SAF backup & reset sheet
-└── util/
-    └── PackageUtils.kt              # MCPE detection, overlay intent, cache trim & formatting
-```
-
----
-
-## 🧪 Build & Test from Source
-
-Requires **JDK 17+** and **Android SDK 35**.
+## 🧪 Build & Test
 
 ```bash
-# Run unit tests (JSON backup validation, clamping & package regex)
 ./gradlew testDebugUnitTest
-
-# Build debug APK
 ./gradlew assembleDebug
-
-# Build minified & shrunk release APK
 ./gradlew assembleRelease
 ```
 

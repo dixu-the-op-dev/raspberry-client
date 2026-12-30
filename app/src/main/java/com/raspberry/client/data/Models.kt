@@ -32,8 +32,7 @@ data class ModuleConfig(
     val enabled: Boolean,
     val scale: Float = 1.0f,
     val opacity: Float = 0.85f,
-    val position: HudPosition = HudPosition.TOP_LEFT,
-    val fovZoom: Int = 30
+    val position: HudPosition = HudPosition.TOP_LEFT
 )
 
 @Serializable
@@ -70,12 +69,11 @@ object DefaultData {
         ModuleConfig(
             id = "fps_counter",
             name = "FPS Counter",
-            description = "Live device refresh & frame estimate pill in overlay",
+            description = "Live overlay refresh / frame estimate pill",
             enabled = true,
             scale = 1.0f,
             opacity = 0.85f,
-            position = HudPosition.TOP_LEFT,
-            fovZoom = 30
+            position = HudPosition.TOP_LEFT
         ),
         ModuleConfig(
             id = "session_timer",
@@ -84,45 +82,111 @@ object DefaultData {
             enabled = true,
             scale = 1.0f,
             opacity = 0.85f,
-            position = HudPosition.TOP_RIGHT,
-            fovZoom = 30
+            position = HudPosition.TOP_RIGHT
         ),
         ModuleConfig(
-            id = "keystrokes",
-            name = "Keystrokes Config",
-            description = "Compact WASD visual indicator pill for overlay",
+            id = "ram_monitor",
+            name = "RAM Monitor",
+            description = "Live available device RAM in MB via ActivityManager",
+            enabled = true,
+            scale = 0.95f,
+            opacity = 0.85f,
+            position = HudPosition.TOP_LEFT
+        ),
+        ModuleConfig(
+            id = "battery_temp",
+            name = "Battery & Temp",
+            description = "Live battery percentage and device temperature (°C)",
             enabled = false,
             scale = 0.95f,
-            opacity = 0.75f,
-            position = HudPosition.BOTTOM_LEFT,
-            fovZoom = 30
+            opacity = 0.85f,
+            position = HudPosition.TOP_RIGHT
+        ),
+        ModuleConfig(
+            id = "clock_pill",
+            name = "System Clock",
+            description = "Compact 24h/local time pill inside overlay",
+            enabled = false,
+            scale = 0.95f,
+            opacity = 0.85f,
+            position = HudPosition.TOP_RIGHT
+        ),
+        ModuleConfig(
+            id = "network_status",
+            name = "Network Status",
+            description = "Live connection badge (Wi-Fi / Cell / Offline)",
+            enabled = false,
+            scale = 0.90f,
+            opacity = 0.85f,
+            position = HudPosition.BOTTOM_RIGHT
+        ),
+        ModuleConfig(
+            id = "free_storage",
+            name = "Free Storage",
+            description = "Remaining device storage in GB for worlds & packs",
+            enabled = false,
+            scale = 0.90f,
+            opacity = 0.80f,
+            position = HudPosition.BOTTOM_RIGHT
         ),
         ModuleConfig(
             id = "reach_display",
             name = "Crosshair Dot",
-            description = "Minimal center dot overlay (touch-passthrough)",
+            description = "Minimal centered dot overlay (touch-passthrough)",
             enabled = false,
             scale = 1.0f,
-            opacity = 0.9f,
-            position = HudPosition.TOP_LEFT,
-            fovZoom = 30
+            opacity = 0.90f,
+            position = HudPosition.TOP_LEFT
+        ),
+        ModuleConfig(
+            id = "crosshair_plus",
+            name = "Crosshair Plus",
+            description = "Crisp centered + reticle overlay (touch-passthrough)",
+            enabled = false,
+            scale = 1.0f,
+            opacity = 0.90f,
+            position = HudPosition.TOP_LEFT
+        ),
+        ModuleConfig(
+            id = "keystrokes",
+            name = "Keystrokes Visual",
+            description = "Static compact WASD visual pill (no input capture)",
+            enabled = false,
+            scale = 0.95f,
+            opacity = 0.75f,
+            position = HudPosition.BOTTOM_LEFT
+        ),
+        ModuleConfig(
+            id = "keep_awake",
+            name = "Keep Screen On",
+            description = "Prevents screen dimming while the HUD overlay is live",
+            enabled = false,
+            scale = 1.0f,
+            opacity = 1.0f,
+            position = HudPosition.BOTTOM_RIGHT
         ),
         ModuleConfig(
             id = "low_ram_boost",
             name = "Low-RAM Boost",
-            description = "Trims cache, disables blur/animations, and calls GC before launch",
+            description = "Trims cache, disables animations, and calls GC before launch",
             enabled = true,
             scale = 1.0f,
             opacity = 1.0f,
-            position = HudPosition.BOTTOM_RIGHT,
-            fovZoom = 30
+            position = HudPosition.BOTTOM_RIGHT
         )
     )
 
     val hudModuleIds: Set<String> = setOf(
         "fps_counter",
         "session_timer",
+        "ram_monitor",
+        "battery_temp",
+        "clock_pill",
+        "network_status",
+        "free_storage",
+        "reach_display",
+        "crosshair_plus",
         "keystrokes",
-        "reach_display"
+        "keep_awake"
     )
 }

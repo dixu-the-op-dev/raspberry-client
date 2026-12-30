@@ -14,6 +14,19 @@ import org.junit.Test
 class BackupValidatorTest {
 
     @Test
+    fun defaultModules_includesAllTwelveNonRootModules() {
+        val ids = DefaultData.modules().map { it.id }.toSet()
+        assertEquals(12, ids.size)
+        assertTrue(ids.contains("ram_monitor"))
+        assertTrue(ids.contains("battery_temp"))
+        assertTrue(ids.contains("clock_pill"))
+        assertTrue(ids.contains("network_status"))
+        assertTrue(ids.contains("free_storage"))
+        assertTrue(ids.contains("crosshair_plus"))
+        assertTrue(ids.contains("keep_awake"))
+    }
+
+    @Test
     fun validatePackageName_acceptsValidMinecraftPackage() {
         val result = BackupValidator.validatePackageName("com.mojang.minecraftpe")
         assertTrue(result is ValidationResult.Success)
@@ -94,8 +107,7 @@ class BackupValidatorTest {
                   "enabled": true,
                   "scale": 5.0,
                   "opacity": 0.01,
-                  "position": "TOP_LEFT",
-                  "fovZoom": 999
+                  "position": "TOP_LEFT"
                 }
               ]
             }
@@ -109,7 +121,6 @@ class BackupValidatorTest {
         val fps = backup.modules.first { it.id == "fps_counter" }
         assertEquals(1.4f, fps.scale, 0.001f)
         assertEquals(0.2f, fps.opacity, 0.001f)
-        assertEquals(50, fps.fovZoom)
     }
 
     @Test
