@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Raspberry Client</string>
+    <string name="hud_notification_channel_name">HUD Overlay</string>
+    <string name="hud_notification_channel_desc">Keeps the lightweight floating HUD overlay active while playing Minecraft.</string>
+    <string name="hud_notification_title">Raspberry HUD Active</string>
+    <string name="hud_notification_text">Floating overlay is running in Ultra-Lite mode.</string>
+    <string name="hud_action_stop">Stop HUD</string>
+</resources>

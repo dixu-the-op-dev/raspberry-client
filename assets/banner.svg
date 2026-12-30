@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320">
+  <defs>
+    <radialGradient id="glowPink" cx="18%" cy="24%" r="55%">
+      <stop offset="0%" stop-color="#E11D62" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#0B0D12" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowBlue" cx="85%" cy="80%" r="50%">
+      <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#0B0D12" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="glassCard" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#181C26" stop-opacity="0.88"/>
+      <stop offset="100%" stop-color="#12151E" stop-opacity="0.72"/>
+    </linearGradient>
+    <linearGradient id="accentPill" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#E11D62"/>
+      <stop offset="100%" stop-color="#F43F7A"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Obsidian Background -->
+  <rect width="1200" height="320" rx="24" fill="#0B0D12"/>
+  <rect width="1200" height="320" rx="24" fill="url(#glowPink)"/>
+  <rect width="1200" height="320" rx="24" fill="url(#glowBlue)"/>
+  <rect x="1" y="1" width="1198" height="318" rx="23" fill="none" stroke="#FFFFFF" stroke-opacity="0.10" stroke-width="1.5"/>
+
+  <!-- Subtle Glass Container -->
+  <rect x="52" y="44" width="1096" height="232" rx="22" fill="url(#glassCard)" stroke="#FFFFFF" stroke-opacity="0.12" stroke-width="1"/>
+
+  <!-- Geometric Raspberry Emblem -->
+  <g transform="translate(106, 92) scale(1.25)">
+    <rect x="-10" y="-10" width="128" height="128" rx="28" fill="#E11D62" fill-opacity="0.14" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="1.2"/>
+    <path d="M54,30 C54,22 63,20 69,24 C64,29 58,31 54,30 Z" fill="#22C55E"/>
+    <path d="M54,30 C54,22 45,20 39,24 C44,29 50,31 54,30 Z" fill="#16A34A"/>
+    <circle cx="43" cy="42" r="8" fill="#E11D62"/>
+    <circle cx="54" cy="39" r="8" fill="#F43F7A"/>
+    <circle cx="65" cy="42" r="8" fill="#E11D62"/>
+    <circle cx="38" cy="53" r="8" fill="#BE124F"/>
+    <circle cx="50" cy="51" r="8.5" fill="#E11D62"/>
+    <circle cx="62" cy="51" r="8.5" fill="#F43F7A"/>
+    <circle cx="70" cy="53" r="8" fill="#BE124F"/>
+    <circle cx="44" cy="64" r="8" fill="#BE124F"/>
+    <circle cx="54" cy="66" r="8.5" fill="#E11D62"/>
+    <circle cx="64" cy="64" r="8" fill="#BE124F"/>
+    <circle cx="54" cy="75" r="7" fill="#E11D62"/>
+    <circle cx="47" cy="47" r="2.5" fill="#FFFFFF" fill-opacity="0.28"/>
+    <circle cx="51.5" cy="35.5" r="2" fill="#FFFFFF" fill-opacity="0.22"/>
+  </g>
+
+  <!-- Title & Subtitle -->
+  <text x="278" y="138" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="52" font-weight="700" fill="#F8FAFC" letter-spacing="-1">Raspberry Client</text>
+  <text x="280" y="178" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="21" font-weight="400" fill="#A6B0C0">Ultra-Lightweight Native Android Launcher &amp; Floating HUD for MCPE</text>
+
+  <!-- Spec Pills -->
+  <g transform="translate(280, 204)">
+    <rect x="0" y="0" width="136" height="34" rx="17" fill="url(#accentPill)"/>
+    <text x="68" y="22" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="600" fill="#FFFFFF">Kotlin + Compose</text>
+
+    <rect x="148" y="0" width="132" height="34" rx="17" fill="#181C26" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="1"/>
+    <text x="214" y="22" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="500" fill="#F8FAFC">Liquid Glass UI</text>
+
+    <rect x="292" y="0" width="134" height="34" rx="17" fill="#181C26" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="1"/>
+    <text x="359" y="22" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="500" fill="#F8FAFC">Ultra-Lite RAM</text>
+
+    <rect x="438" y="0" width="128" height="34" rx="17" fill="#181C26" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="1"/>
+    <text x="502" y="22" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="500" fill="#34D399">Non-Root HUD</text>
+  </g>
+</svg>
